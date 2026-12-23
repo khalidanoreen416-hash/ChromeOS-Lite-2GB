@@ -25,9 +25,9 @@ jobs:
         run: |
           mkdir -p ~/chromeos_build && cd ~/chromeos_build
           # Brunch r86 stable for older Core 2 Duo CPUs
-          wget -q --show-progress https://github.com -O brunch.tar.gz
+          wget -q --show-progress https://github.com/sebanc/brunch/releases/download/r86-k4.19-stable-20201014/brunch_r86_k4.19_stable_20201014.tar.gz
           # ChromeOS Rammus R86 Recovery Image (Has Android 9 Play Store, lightweight)
-          wget -q --show-progress https://google.com -O recovery.zip
+          wget -q --show-progress https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin.zip
           
           tar -xzf brunch.tar.gz
           unzip recovery.zip
