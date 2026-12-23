@@ -1,88 +1,47 @@
-name: Build ChromeOS Lite For 2GB RAM
+name: Build ChromeOS R86 (Gandof)
 
 on:
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
-  build-os:
-    runs-on: ubuntu-22.04
+  build:
+    runs-on: ubuntu-latest
+
     steps:
-      - name: Free Up Disk Space on Runner
+      - name: Free Disk Space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           sudo apt-get clean
           df -h
 
-      - name: Install Required Tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y pv cgpt tar unzip wget curl parted dosfstools e2fsprogs
-
-      - name: Download Brunch (Legacy & Kernel 4.19 Compatible) & ChromeOS R86
+      - name: Download & Extract Files
         run: |
           mkdir -p ~/chromeos_build && cd ~/chromeos_build
-          # Brunch r86 stable for older Core 2 Duo CPUs
-          wget -q --show-progress https://github.com/sebanc/brunch/releases/download/r86-k4.19-stable-20201014/brunch_r86_k4.19_stable_20201014.tar.gz
-          # ChromeOS Rammus R86 Recovery Image (Has Android 9 Play Store, lightweight)
-          wget -q --show-progress https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin.zip
           
-          tar -xzf brunch.tar.gz
-          unzip recovery.zip
-          mv chromeos_*.bin recovery.bin
-
-      - name: Build Base ChromeOS Image
-        run: |
-          cd ~/chromeos_build
-          sudo bash chromeos-install.sh -src recovery.bin -dst "ChromeOS-Lite-For-2GB-RAM.img" -s 10
-
-      - name: Optimize for 2GB RAM, Legacy BIOS & Debloat Services
-        run: |
-          cd ~/chromeos_build
-          LOOP_DEV=$(sudo losetup -fP --show "ChromeOS-Lite-For-2GB-RAM.img")
+          wget -q "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin.zip
+          wget -q "https://https://github.com/sebanc/brunch/releases/download/r86-k4.19-stable-20201014/brunch_r86_k4.19_stable_20201014.tar.gz
           
-          mkdir -p /mnt/chrome_root /mnt/chrome_efi
-          # Partition 3 is ROOT-A, Partition 12 is EFI/GRUB
-          sudo mount ${LOOP_DEV}p3 /mnt/chrome_root
-          sudo mount ${LOOP_DEV}p12 /mnt/chrome_efi
+          unzip -q recovery.zip && rm -f recovery.zip
+          tar -xzf brunch.tar.gz && rm -f brunch.tar.gz
+          ls -lh
 
-          # 1. Disable Faltu Background Services (Debloating)
-          sudo rm -f /mnt/chrome_root/etc/init/crash-reporter.conf
-          sudo rm -f /mnt/chrome_root/etc/init/metrics_daemon.conf
-          sudo rm -f /mnt/chrome_root/etc/init/cros-camera.conf
-          sudo rm -f /mnt/chrome_root/etc/init/vm_concierge.conf
-          sudo rm -f /mnt/chrome_root/etc/init/vm_cicerone.conf
-
-          # 2. Optimize Swap/ZRAM for 2GB RAM (Set ZRAM to 3.5GB)
-          if [ -f /mnt/chrome_root/etc/init/swap.conf ]; then
-            sudo sed -i 's/ZRAM_SIZE_MB=.*/ZRAM_SIZE_MB=3584/g' /mnt/chrome_root/etc/init/swap.conf
-          fi
-
-          # 3. Set Custom OS Branding Name
-          sudo sed -i 's/CHROMEOS_RELEASE_DESCRIPTION=.*/CHROMEOS_RELEASE_DESCRIPTION="ChromeOS Lite For 2gb ram laptop\/pc"/g' /mnt/chrome_root/etc/lsb-release
-
-          # 4. Configure GRUB for Legacy BIOS & Core 2 Duo T8300 (Kernel 4.19 + iommu=soft)
-          if [ -f /mnt/chrome_efi/efi/boot/grub.cfg ]; then
-            sudo sed -i 's/cros_debug/cros_debug iommu=soft zram.num_devices=4/g' /mnt/chrome_efi/efi/boot/grub.cfg
-            sudo sed -i 's/ChromeOS/ChromeOS Lite For 2gb ram laptop\/pc/g' /mnt/chrome_efi/efi/boot/grub.cfg
-          fi
-
-          sync
-          sudo umount /mnt/chrome_root
-          sudo umount /mnt/chrome_efi
-          sudo losetup -d ${LOOP_DEV}
-
-      - name: Compress Final Image
+      - name: Build 10GB Bootable Image
         run: |
           cd ~/chromeos_build
-          zip -9 "ChromeOS-Lite-For-2gb-ram-laptop-pc.zip" "ChromeOS-Lite-For-2GB-RAM.img"
+          sudo bash chromeos-install.sh -src chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin -dst chromeos_r86.img -s 10
+          rm -f *.bin
+          sudo chown $USER:$USER chromeos_r86.img
 
-      - name: Upload OS Image to GitHub Releases
-        uses: softprops/action-gh-release@v1
+      - name: Ultra-Compress Image (~1.2GB)
+        run: |
+          cd ~/chromeos_build
+          sudo apt-get update && sudo apt-get install -y xz-utils
+          xz -9 -T0 -v chromeos_r86.img
+          ls -lh chromeos_r86.img.xz
+
+      - name: Upload Compressed Image
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: v1.0-lite
-          name: "ChromeOS Lite For 2gb ram laptop/pc"
-          body: "Custom Lightweight ChromeOS with Google Play Store for 2GB RAM, Legacy BIOS & Intel Core 2 Duo."
-          files: ~/chromeos_build/ChromeOS-Lite-For-2gb-ram-laptop-pc.zip
+          name: chromeos-r86-gandof-10gb
+          path: ~/chromeos_build/chromeos_r86.img.xz
+          retention-days: 7
