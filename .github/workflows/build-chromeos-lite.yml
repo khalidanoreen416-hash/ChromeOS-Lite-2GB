@@ -18,8 +18,8 @@ jobs:
         run: |
           mkdir -p ~/chromeos_build && cd ~/chromeos_build
           
-          wget -q "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin.zip
-          wget -q "https://https://github.com/sebanc/brunch/releases/download/r86-k4.19-stable-20201014/brunch_r86_k4.19_stable_20201014.tar.gz
+          wget -q "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin.zip" -O recovery.zip
+          wget -q "https://github.com/sebanc/brunch/releases/download/r86-k4.19-stable-20201014/brunch_r86_k4.19_stable_20201014.tar.gz" -O brunch.tar.gz
           
           unzip -q recovery.zip && rm -f recovery.zip
           tar -xzf brunch.tar.gz && rm -f brunch.tar.gz
@@ -28,7 +28,7 @@ jobs:
       - name: Build 10GB Bootable Image
         run: |
           cd ~/chromeos_build
-          sudo bash chromeos-install.sh -src chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin -dst chromeos_r86.img -s 10
+          sudo bash chromeos-install.sh -src *.bin -dst chromeos_r86.img -s 10
           rm -f *.bin
           sudo chown $USER:$USER chromeos_r86.img
 
