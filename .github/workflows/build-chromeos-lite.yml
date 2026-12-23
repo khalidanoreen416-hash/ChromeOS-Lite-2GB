@@ -32,13 +32,14 @@ jobs:
           tar -xzf brunch_r86_k4.19_stable_20201014.tar.gz && rm -f brunch_r86_k4.19_stable_20201014.tar.gz
           ls -lh
 
-      - name: Build 10GB Bootable Image
+      - name: Build 14GB Bootable Image
         run: |
           cd ~/chromeos_build
-          sudo bash chromeos-install.sh -src chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin -dst chromeos_r86.img -s 10
+          sudo bash chromeos-install.sh -src chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin -dst chromeos_r86.img -s 14
           rm -f chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin
           sudo chown $USER:$USER chromeos_r86.img
           ls -lh chromeos_r86.img
+
 
       - name: Compress Image (~1.2GB)
         run: |
