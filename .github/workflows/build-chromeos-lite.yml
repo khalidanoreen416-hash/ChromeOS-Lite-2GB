@@ -52,7 +52,9 @@ jobs:
       - name: 6. High Compression (14GB -> ~1.5GB)
         run: |
           cd work
+          sudo chown $USER:$USER chromeos_r86_l300.img
           xz -9e -T0 -v chromeos_r86_l300.img
+
 
       - name: 7. Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
