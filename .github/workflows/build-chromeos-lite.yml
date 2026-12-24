@@ -35,16 +35,27 @@ jobs:
           cd work
           sudo bash chromeos-install.sh -src target_recovery.bin -dst chromeos_r86_l300.img -s 14
 
-      - name: 5. Optimize for T8300 (Kernel 4.19) & 2GB RAM
+      - name: 5. Configure Extlinux -> GRUB (Kernel 4.19 + 2GB RAM)
         run: |
           cd work
           LOOP_DEV=$(sudo losetup -fP --show chromeos_r86_l300.img)
           mkdir -p mnt_efi
           sudo mount ${LOOP_DEV}p12 mnt_efi
           
-          # T8300 graphics ke liye Kernel 4.19 aur 2GB RAM ke liye Android disable
-          sudo find mnt_efi -type f \( -name "grub.cfg" -o -name "syslinux.cfg" -o -name "extlinux.conf" \) -exec sed -i 's|/kernel|/kernel-4.19|g' {} +
-          sudo find mnt_efi -type f \( -name "grub.cfg" -o -name "syslinux.cfg" -o -name "extlinux.conf" \) -exec sed -i 's|brunch_config=default|options=disable_android|g' {} +
+          # Extlinux ko GRUB (core.img) load karne ke liye clean config dena (No more 'boot:' prompt)
+          sudo mkdir -p mnt_efi/extlinux
+          cat << 'EOF' | sudo tee mnt_efi/extlinux/extlinux.cfg mnt_efi/extlinux.conf mnt_efi/syslinux.cfg > /dev/null
+          DEFAULT grub
+          TIMEOUT 10
+
+          LABEL grub
+              KERNEL /extlinux/lnxboot.img
+              INITRD /extlinux/core.img
+          EOF
+          
+          # GRUB config ko T8300 (Kernel 4.19) aur 2GB RAM ke liye update karna
+          sudo sed -i 's|/kernel|/kernel-4.19|g' mnt_efi/efi/boot/grub.cfg
+          sudo sed -i 's|brunch_config=default|options=disable_android|g' mnt_efi/efi/boot/grub.cfg
           
           sudo umount mnt_efi
           sudo losetup -d $LOOP_DEV
