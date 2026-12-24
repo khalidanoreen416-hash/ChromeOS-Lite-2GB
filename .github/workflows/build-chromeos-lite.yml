@@ -1,4 +1,4 @@
-name: Build ChromeOS R86 (Gandof)
+name: Build ChromeOS r86 Legacy (Toshiba L300 T8300)
 
 on:
   workflow_dispatch:
@@ -6,50 +6,59 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Free Disk Space & Install Tools
+      - name: 1. Install Build Tools
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           sudo apt-get update
-          sudo apt-get install -y cgpt pv xz-utils unzip curl
-          df -h
+          sudo apt-get install -y pv cgpt tar unzip xz-utils
 
-      - name: Download & Extract Files
+      - name: 2. Download Brunch r86, Toshiba gandof r86 & mbr_new.zip
         run: |
-          mkdir -p ~/chromeos_build && cd ~/chromeos_build
-          
-          # Exact direct links aur exact file names
-          curl -L "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin.zip" -o chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin.zip
-          curl -L "https://github.com/sebanc/brunch/releases/download/r86-k4.19-stable-20201014/brunch_r86_k4.19_stable_20201014.tar.gz" -o brunch_r86_k4.19_stable_20201014.tar.gz
-          
-          # Verify file types
-          file chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin.zip brunch_r86_k4.19_stable_20201014.tar.gz
-          ls -lh
-          
-          # Extract aur purani zip/tar files delete
-          unzip -q chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin.zip && rm -f chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin.zip
-          tar -xzf brunch_r86_k4.19_stable_20201014.tar.gz && rm -f brunch_r86_k4.19_stable_20201014.tar.gz
-          ls -lh
+          mkdir -p work && cd work
+          wget -q --show-progress -O brunch.tar.gz "https://github.com/sebanc/brunch/releases/download/r86-k4.19-stable-20201014/brunch_r86_k4.19_stable_20201014.tar.gz"
+          wget -q --show-progress -O recovery.zip "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin.zip"
+          wget -q --show-progress -O mbr_new.zip "https://github.com/sebanc/brunch/files/4662769/mbr_new.zip"
 
-      - name: Build 14GB Bootable Image
+      - name: 3. Extract & Apply MBR Patch
         run: |
-          cd ~/chromeos_build
-          sudo bash chromeos-install.sh -src chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin -dst chromeos_r86.img -s 14
-          rm -f chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin
-          sudo chown $USER:$USER chromeos_r86.img
-          ls -lh chromeos_r86.img
+          cd work
+          tar -xzf brunch.tar.gz
+          unzip -o -q mbr_new.zip
+          chmod +x chromeos-install.sh
 
+          unzip -q recovery.zip
+          BIN_FILE=$(ls *.bin | grep -v "mbr.bin" | head -n 1)
+          mv "$BIN_FILE" target_recovery.bin
 
-      - name: Compress Image (~1.2GB)
+      - name: 4. Build 14GB Legacy MBR Image
         run: |
-          cd ~/chromeos_build
-          xz -6 -T0 -v chromeos_r86.img
-          ls -lh chromeos_r86.img.xz
+          cd work
+          sudo bash chromeos-install.sh -src target_recovery.bin -dst chromeos_r86_l300.img -s 14
 
-      - name: Upload Compressed Image
-        uses: actions/upload-artifact@v4
+      - name: 5. Optimize for T8300 (Kernel 4.19) & 2GB RAM
+        run: |
+          cd work
+          LOOP_DEV=$(sudo losetup -fP --show chromeos_r86_l300.img)
+          mkdir -p mnt_efi
+          sudo mount ${LOOP_DEV}p12 mnt_efi
+          
+          # T8300 graphics ke liye Kernel 4.19 aur 2GB RAM ke liye Android disable
+          sudo find mnt_efi -type f \( -name "grub.cfg" -o -name "syslinux.cfg" -o -name "extlinux.conf" \) -exec sed -i 's|/kernel|/kernel-4.19|g' {} +
+          sudo find mnt_efi -type f \( -name "grub.cfg" -o -name "syslinux.cfg" -o -name "extlinux.conf" \) -exec sed -i 's|brunch_config=default|options=disable_android|g' {} +
+          
+          sudo umount mnt_efi
+          sudo losetup -d $LOOP_DEV
+
+      - name: 6. High Compression (14GB -> ~1.5GB)
+        run: |
+          cd work
+          xz -9e -T0 -v chromeos_r86_l300.img
+
+      - name: 7. Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
         with:
-          name: chromeos-r86-gandof-10gb
-          path: ~/chromeos_build/chromeos_r86.img.xz
-          retention-days: 7
+          tag_name: chromeos-r86-mbr-${{ github.run_number }}
+          name: "ChromeOS r86 Legacy MBR (T8300 + 2GB RAM)"
+          files: work/chromeos_r86_l300.img.xz
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
