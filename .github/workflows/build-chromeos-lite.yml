@@ -15,8 +15,8 @@ jobs:
       - name: 2. Download Brunch r86, Toshiba gandof r86 & mbr_new.zip
         run: |
           mkdir -p work && cd work
-          wget -q --show-progress -O brunch.tar.gz "https://github.com/sebanc/brunch/releases/download/r86-k4.19-stable-20201014/brunch_r86_k4.19_stable_20201014.tar.gz"
-          wget -q --show-progress -O recovery.zip "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_13421.99.0_gandof_recovery_stable-channel_mp-v2.bin.zip"
+          wget -q --show-progress -O brunch.tar.gz "https://github.com/sebanc/brunch/releases/download/r80-k4.19-testing-20200413/brunch_r80_k4.19_testing_20200413.tar.gz"
+          wget -q --show-progress -O recovery.zip "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_12239.92.0_clapper_recovery_stable-channel_mp-v2.bin.zip"
           wget -q --show-progress -O mbr_new.zip "https://github.com/sebanc/brunch/files/4662769/mbr_new.zip"
 
       - name: 3. Extract & Apply MBR Patch
