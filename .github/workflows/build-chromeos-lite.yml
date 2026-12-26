@@ -64,7 +64,7 @@ jobs:
         run: |
           cd work
           sudo chown $USER:$USER chromeos_r83_l300.img
-          xz -9e -T0 -v chromeos_r83_l300.img
+          xz -9e -T0 -v chromeos_r83_l300.img 
 
 
       - name: 7. Upload ChromeOS Image Artifact
