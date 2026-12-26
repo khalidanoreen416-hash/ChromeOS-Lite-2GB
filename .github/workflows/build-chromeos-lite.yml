@@ -1,4 +1,4 @@
-name: Build ChromeOS r86 Legacy (Toshiba L300 T8300)
+name: Build ChromeOS r80 Legacy (Core 2 Duo Laptop)
 
 on:
   workflow_dispatch:
@@ -15,8 +15,8 @@ jobs:
       - name: 2. Download Brunch r86, Toshiba gandof r86 & mbr_new.zip
         run: |
           mkdir -p work && cd work
-          wget -q --show-progress -O brunch.tar.gz "https://github.com/sebanc/brunch/releases/download/r81-k4.19-stable-20200510/brunch_r81_k4.19_stable_20200510.tar.gz"
-          wget -q --show-progress -O recovery.zip "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_12871.102.0_cyan_recovery_stable-channel_mp-v3.bin.zip"
+          wget -q --show-progress -O brunch.tar.gz "https://github.com/khalidanoreen416-hash/brunch-unstable/releases/download/r158-custom-20261226/brunch_r158_custom_20261226.tar.gz"
+          wget -q --show-progress -O recovery.zip "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_12739.94.0_auron-yuna_recovery_stable-channel_yuna-mp-v2.bin.zip"
           wget -q --show-progress -O mbr_new.zip "https://github.com/sebanc/brunch/files/4662769/mbr_new.zip"
 
       - name: 3. Extract & Apply MBR Patch
