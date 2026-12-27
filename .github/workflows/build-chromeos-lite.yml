@@ -10,25 +10,40 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Code lena
+      - name: Code le lo
         uses: actions/checkout@v4
 
-      - name: Java 17 lagana
+      - name: Files dikhao
+        run: find . -type f -not -path "./.git/*" | sort
+
+      - name: Java 17 lagao
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
-      - name: Gradle lagana
-        uses: gradle/actions/setup-gradle@v4
+      - name: Android SDK lagao
+        uses: android-actions/setup-android@v3
+
+      - name: Gradle lagao
+        uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: 8.7
 
-      - name: APK banana
-        run: gradle assembleDebug --stacktrace
+      - name: APK banao
+        run: gradle assembleDebug --stacktrace 2>&1 | tee build-log.txt; test ${PIPESTATUS[0]} -eq 0
 
-      - name: APK upload karna
+      - name: Error wali linein dikhao
+        if: failure()
+        run: |
+          echo "===== ASAL ERROR ====="
+          grep -A 10 "What went wrong" build-log.txt || true
+          grep -E "^e: |error:" build-log.txt || true
+          echo "===== KHATAM ====="
+
+      - name: APK upload karo
+        if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: friday-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: Friday-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
