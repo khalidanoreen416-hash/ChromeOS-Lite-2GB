@@ -1,8 +1,6 @@
 package com.friday.assistant
 
 import android.accessibilityservice.AccessibilityService
-import android.accessibilityservice.GestureDescription
-import android.graphics.Path
 import android.os.Build
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
@@ -10,80 +8,57 @@ import android.view.accessibility.AccessibilityNodeInfo
 
 class FridayAccessibilityService : AccessibilityService() {
 
-    companion object {
-        var instance: FridayAccessibilityService? = null
-    }
-
     override fun onServiceConnected() {
-        super.onServiceConnected()
         instance = this
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Abhi khali rakha hai, Friday jab kahegi tab screen parhegi
-    }
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
 
     override fun onInterrupt() {}
 
     override fun onDestroy() {
-        instance = null
+        if (instance == this) instance = null
         super.onDestroy()
     }
 
-    fun back() = performGlobalAction(GLOBAL_ACTION_BACK)
+    fun back(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
+    fun home(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
+    fun recents(): Boolean = performGlobalAction(GLOBAL_ACTION_RECENTS)
+    fun notifications(): Boolean = performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
 
-    fun home() = performGlobalAction(GLOBAL_ACTION_HOME)
-
-    fun recents() = performGlobalAction(GLOBAL_ACTION_RECENTS)
-
-    fun notifications() = performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
-
-    fun lockScreen() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+    fun lockScreen(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
-        }
+        } else false
     }
 
-    fun screenshot() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+    fun screenshot(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
+        } else false
+    }
+
+    fun getScreenText(): String {
+        val root = rootInActiveWindow ?: return ""
+        val builder = StringBuilder()
+        collectText(root, builder)
+        return builder.toString().take(2000)
+    }
+
+    private fun collectText(node: AccessibilityNodeInfo?, builder: StringBuilder) {
+        if (node == null) return
+        val text = node.text?.toString()
+        if (!text.isNullOrBlank()) builder.append(text).append(" | ")
+        val desc = node.contentDescription?.toString()
+        if (!desc.isNullOrBlank()) builder.append(desc).append(" | ")
+        for (i in 0 until node.childCount) {
+            collectText(node.getChild(i), builder)
         }
     }
 
-    fun tap(x: Float, y: Float) {
-        val path = Path().apply { moveTo(x, y) }
-        val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0, 80))
-            .build()
-        dispatchGesture(gesture, null, null)
-    }
-
-    fun swipe(x1: Float, y1: Float, x2: Float, y2: Float) {
-        val path = Path().apply {
-            moveTo(x1, y1)
-            lineTo(x2, y2)
-        }
-        val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0, 350))
-            .build()
-        dispatchGesture(gesture, null, null)
-    }
-
-    fun scrollDown() {
-        val m = resources.displayMetrics
-        val x = m.widthPixels / 2f
-        swipe(x, m.heightPixels * 0.75f, x, m.heightPixels * 0.30f)
-    }
-
-    fun scrollUp() {
-        val m = resources.displayMetrics
-        val x = m.widthPixels / 2f
-        swipe(x, m.heightPixels * 0.30f, x, m.heightPixels * 0.75f)
-    }
-
-    fun clickText(text: String): Boolean {
+    fun clickByText(target: String): Boolean {
         val root = rootInActiveWindow ?: return false
-        val nodes = root.findAccessibilityNodeInfosByText(text)
+        val nodes = root.findAccessibilityNodeInfosByText(target)
         for (node in nodes) {
             var current: AccessibilityNodeInfo? = node
             while (current != null) {
@@ -98,42 +73,35 @@ class FridayAccessibilityService : AccessibilityService() {
 
     fun typeText(text: String): Boolean {
         val root = rootInActiveWindow ?: return false
-        val field = findEditable(root) ?: return false
-        field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-        val args = Bundle().apply {
-            putCharSequence(
-                AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                text
-            )
-        }
-        return field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+        val args = Bundle()
+        args.putCharSequence(
+            AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+            text
+        )
+        return focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
     }
 
-    private fun findEditable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-        if (node.isEditable) return node
+    fun scrollDown(): Boolean = scroll(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+    fun scrollUp(): Boolean = scroll(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+
+    private fun scroll(action: Int): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val scrollable = findScrollable(root) ?: return false
+        return scrollable.performAction(action)
+    }
+
+    private fun findScrollable(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        if (node == null) return null
+        if (node.isScrollable) return node
         for (i in 0 until node.childCount) {
-            val child = node.getChild(i) ?: continue
-            val found = findEditable(child)
+            val found = findScrollable(node.getChild(i))
             if (found != null) return found
         }
         return null
     }
 
-    fun readScreen(): String {
-        val root = rootInActiveWindow ?: return ""
-        val texts = mutableListOf<String>()
-        collectText(root, texts)
-        return texts.distinct().take(60).joinToString("\n")
-    }
-
-    private fun collectText(node: AccessibilityNodeInfo, out: MutableList<String>) {
-        val text = node.text?.toString()?.trim()
-        if (!text.isNullOrEmpty()) out.add(text)
-        val desc = node.contentDescription?.toString()?.trim()
-        if (!desc.isNullOrEmpty()) out.add(desc)
-        for (i in 0 until node.childCount) {
-            val child = node.getChild(i) ?: continue
-            collectText(child, out)
-        }
+    companion object {
+        var instance: FridayAccessibilityService? = null
     }
 }
